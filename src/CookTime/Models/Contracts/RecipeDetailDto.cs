@@ -14,6 +14,9 @@ public class RecipeDetailDto
     [JsonPropertyName("owner")]
     public OwnerDto? Owner { get; set; }
 
+    [JsonPropertyName("prepMinutes")]
+    public double? PrepMinutes { get; set; }
+
     [JsonPropertyName("cooktimeMinutes")]
     public double? CooktimeMinutes { get; set; }
 

@@ -35,6 +35,10 @@ export default defineConfig({
                 changeOrigin: true,
                 secure: false,
             },
+            "^/(mcp|oauth|\\.well-known)(/|$)": {
+                target,
+                secure: false,
+            },
             "/api": {
                 target,
                 changeOrigin: true,

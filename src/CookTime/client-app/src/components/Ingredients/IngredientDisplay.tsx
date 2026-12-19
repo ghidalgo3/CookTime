@@ -42,14 +42,8 @@ export class IngredientDisplay extends React.Component<IngredientDisplayProps, {
 
     private Fraction(numb: number) {
         const decimal = numb % 1;
-        const decimalStr = decimal.toFixed(4);
         const integral = Math.floor(numb)
-        let quantity = <>{numb.toString()}</>
-        if (decimalStr === "0.0625") {
-            quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>1</sup>&frasl;<sub>16</sub></>;
-        } else if (decimalStr === "0.1250") {
-            quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>1</sup>&frasl;<sub>8</sub></>;
-        }
+        let quantity;
         if (0 < decimal && decimal <= 0.0625) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>1</sup>&frasl;<sub>16</sub></>;
         } else if (0.0625 < decimal && decimal <= 0.1250) {

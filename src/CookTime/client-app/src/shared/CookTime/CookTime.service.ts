@@ -297,7 +297,7 @@ export async function deleteList(listId: string): Promise<{ ok: boolean }> {
 
 export type RecipeListUpdateRequest = {
   name?: string;
-  description?: string;
+  description?: string | null;
   isPublic?: boolean;
 };
 

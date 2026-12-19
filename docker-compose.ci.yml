@@ -1,0 +1,7 @@
+services:
+  api:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    working_dir: /app
+    volumes: !override
+      - ${RUNNER_TEMP:?}/app:/app:ro
+    command: ["dotnet", "CookTime.dll"]

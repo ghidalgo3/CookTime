@@ -4,8 +4,8 @@
 
 set -e
 
-cd "$(dirname "$0")/../src/client-app"
+cd "$(dirname "$0")/../src/CookTime/client-app"
 
 echo "Regenerating package-lock.json for Linux..."
-docker run --rm -v "$(pwd)":/app -w /app node:24-alpine sh -c "rm -f package-lock.json && npm install"
+docker run --rm -v "$(pwd)":/app -w /app node:24-alpine sh -c "npm install --package-lock-only"
 echo "Done! package-lock.json is now compatible with Linux/Alpine."

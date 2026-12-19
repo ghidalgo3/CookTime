@@ -1,3 +1,4 @@
+using CookTime.Mcp;
 
 using System.Security.Claims;
 using Azure.Identity;
@@ -25,6 +26,7 @@ if (!builder.Environment.IsDevelopment())
 var connectionString = builder.Configuration.GetConnectionString("Postgres")!;
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<CookTimeDB>();
+builder.Services.AddSingleton<RecipeService>();
 builder.Services.AddSingleton<RecommendationService>();
 builder.Services.AddSingleton<NutritionService>();
 builder.Services.AddSingleton<AIRecipeService>();
@@ -41,6 +43,7 @@ if (!string.IsNullOrEmpty(blobConnectionString))
 
 builder.Services.AddGoogleAuthentication(builder.Configuration);
 builder.Services.AddOpenApi();
+var mcpEnabled = builder.AddCookTimeMcp();
 
 // Health checks for DB and Blob storage using built-in AddCheck
 builder.Services.AddHealthChecks()
@@ -106,32 +109,8 @@ app.MapGet("/api/recipe/ingredients", async (CookTimeDB cooktime, string? name) 
     var results = await cooktime.SearchIngredientsAsync(name);
     return Results.Ok(results);
 });
-app.MapGet(
-    "/api/multipartrecipe",
-    async (CookTimeDB cooktime, string? search, int page = 1, int pageSize = 30) =>
-{
-    List<RecipeSummaryDto> queried_recipes;
-    long total_count;
-
-    if (!string.IsNullOrWhiteSpace(search))
-    {
-        queried_recipes = await cooktime.SearchRecipesAsync(search, pageSize, page);
-        total_count = queried_recipes.Count;
-    }
-    else
-    {
-        queried_recipes = await cooktime.GetRecipesAsync(pageSize, page);
-        total_count = await cooktime.GetRecipeCountAsync();
-    }
-    return new PagedResult<RecipeSummaryDto>
-    {
-        Results = queried_recipes,
-        CurrentPage = page,
-        PageCount = (int)Math.Ceiling((double)total_count / pageSize),
-        PageSize = pageSize,
-        RowCount = (int)total_count
-    };
-});
+app.MapGet("/api/multipartrecipe", (RecipeService recipes, string? search, int page = 1, int pageSize = 30) =>
+    recipes.SearchAsync(search, page, pageSize));
 
 // Public list viewing - returns list if user owns it OR if it's public
 // Supports lookup by: GUID id, slug, or list name (for authenticated users)
@@ -209,15 +188,10 @@ app.MapGet("/api/multipartrecipe/{id:guid}/recommendations", async (HttpContext 
     var result = await recommendations.GetRecommendationsAsync(id, userId, Math.Clamp(limit, 1, 24));
     return result == null ? Results.NotFound() : Results.Ok(result);
 });
-app.MapGet("/api/multipartrecipe/{id:guid}", async (CookTimeDB cooktime, NutritionService nutrition, Guid id) =>
+app.MapGet("/api/multipartrecipe/{id:guid}", async (RecipeService recipes, Guid id) =>
 {
-    var recipe = await cooktime.GetRecipeByIdAsync(id);
-    if (recipe == null)
-    {
-        return Results.NotFound();
-    }
-    recipe = await nutrition.EnrichWithDensitiesAsync(recipe);
-    return Results.Ok(recipe);
+    var recipe = await recipes.GetAsync(id);
+    return recipe is null ? Results.NotFound() : Results.Ok(recipe);
 });
 
 app.MapGet("/api/multipartrecipe/{id:guid}/reviews", async (CookTimeDB cooktime, Guid id) =>
@@ -355,85 +329,31 @@ authenticatedApi.MapDelete("/cook-history/{eventId:guid}", async (HttpContext co
     }
 });
 
-authenticatedApi.MapPost("/multipartrecipe/create", async (HttpContext context, CookTimeDB cooktime, RecipeCreateRequest request) =>
+static RecipeActor CurrentActor(HttpContext context) =>
+    new((Guid)context.Items["UserId"]!, context.User.IsInRole("Administrator"));
+
+static IResult WriteResult(RecipeWriteStatus status, IResult success) => status switch
 {
-    var userId = (Guid)context.Items["UserId"]!;
-    var recipeId = await cooktime.CreateRecipeAsync(new RecipeCreateDto
-    {
-        Name = request.Name,
-        OwnerId = userId
-    });
-    return Results.Ok(new { id = recipeId });
+    RecipeWriteStatus.Success => success,
+    RecipeWriteStatus.Missing => Results.NotFound(),
+    RecipeWriteStatus.Forbidden => Results.StatusCode(403),
+    _ => Results.BadRequest()
+};
+
+authenticatedApi.MapPost("/multipartrecipe/create", async (HttpContext context, RecipeService recipes, RecipeCreateRequest request) =>
+{
+    var (status, id) = await recipes.SaveAsync(CurrentActor(context), null, new() { Name = request.Name });
+    return WriteResult(status, Results.Ok(new { id }));
 });
 
-authenticatedApi.MapPut("/multipartrecipe/{recipeId:guid}", async (HttpContext context, CookTimeDB cooktime, Guid recipeId, RecipeUpdateDto recipe) =>
+authenticatedApi.MapPut("/multipartrecipe/{recipeId:guid}", async (HttpContext context, RecipeService recipes, Guid recipeId, RecipeUpdateDto recipe) =>
 {
-    var userId = (Guid)context.Items["UserId"]!;
-
-    // Verify the user owns this recipe or is an administrator
-    var existingRecipe = await cooktime.GetRecipeByIdAsync(recipeId);
-    if (existingRecipe == null)
-    {
-        return Results.NotFound();
-    }
-    var isAdmin = context.User.IsInRole("Administrator");
-    if (existingRecipe.Owner?.Id != userId && !isAdmin)
-    {
-        return Results.Forbid();
-    }
-
-    recipe.Id = recipeId;
-    await cooktime.UpdateRecipeAsync(recipe);
-    return Results.Ok();
+    var (status, _) = await recipes.SaveAsync(CurrentActor(context), recipeId, recipe);
+    return WriteResult(status, Results.Ok());
 });
 
-authenticatedApi.MapDelete("/multipartrecipe/{recipeId:guid}", async (
-    HttpContext context,
-    CookTimeDB cooktime,
-    BlobContainerClient blobContainer,
-    ILogger<Program> logger,
-    Guid recipeId) =>
-{
-    var userId = (Guid)context.Items["UserId"]!;
-
-    // Verify the user owns this recipe or is an administrator
-    var existingRecipe = await cooktime.GetRecipeByIdAsync(recipeId);
-    if (existingRecipe == null)
-    {
-        return Results.NotFound();
-    }
-    var isAdmin = context.User.IsInRole("Administrator");
-    if (existingRecipe.Owner?.Id != userId && !isAdmin)
-    {
-        return Results.Forbid();
-    }
-
-    // Delete images from blob storage before deleting the recipe
-    var images = await cooktime.GetImagesByRecipeIdAsync(recipeId);
-    foreach (var image in images)
-    {
-        try
-        {
-            // Extract blob name from URL (last segment of the path)
-            var uri = new Uri(image.Url);
-            var blobName = uri.Segments.LastOrDefault()?.TrimStart('/');
-            if (!string.IsNullOrEmpty(blobName))
-            {
-                var blobClient = blobContainer.GetBlobClient(blobName);
-                await blobClient.DeleteIfExistsAsync();
-                logger.LogInformation("Deleted image blob {BlobName} for recipe {RecipeId}", blobName, recipeId);
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to delete image blob for recipe {RecipeId}", recipeId);
-            // Continue deleting other images even if one fails
-        }
-    }
-
-    await cooktime.DeleteRecipeAsync(recipeId);
-    return Results.NoContent();
-});
+authenticatedApi.MapDelete("/multipartrecipe/{recipeId:guid}", async (HttpContext context, RecipeService recipes, Guid recipeId) =>
+    WriteResult(await recipes.DeleteAsync(CurrentActor(context), recipeId), Results.NoContent()));
 
 authenticatedApi.MapPut("/multipartrecipe/{recipeId:guid}/image", async (
     HttpContext context,
@@ -658,6 +578,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseStaticFiles();
 app.MapGoogleAuthEndpoints();
+if (mcpEnabled)
+{
+    app.UseMcpSecurity();
+    app.UseAuthorization();
+    app.MapOAuthEndpoints();
+}
+app.MapMcpEndpoints(mcpEnabled);
 // Sitemap for search engine indexing - must be before fallback
 app.MapSitemapRoutes();
 
@@ -679,4 +606,7 @@ using (var scope = app.Services.CreateScope())
 
     // await Loader.LoadAsync(dataSource, blobContainer, builder.Environment.ContentRootPath);
 }
+if (mcpEnabled) await app.InitializeMcpAsync();
 app.Run();
+
+public partial class Program { }

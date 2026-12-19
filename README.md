@@ -67,7 +67,45 @@ Then open <http://localhost:3000> in a browser!
 I recommend using VSCode to develop CookTime, for that you will need to install:
 
 1. [.NET 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
-1. [Node.js](https://nodejs.org/en/download) (latest LTS release)
+1. [Node.js 24](https://nodejs.org/en/download) to match Docker and CI
+
+After dependency changes, run `scripts/update` to rebuild the development
+images, then `scripts/server` to start them. Run `scripts/test` against the
+local stack. Three tests need at least one recipe in the database.
+
+## MCP server
+
+The API includes an optional [MCP server](docs/mcp.md) for searching, reading,
+saving, and deleting recipes. It requires OAuth configuration and defaults to off.
+
+## Releasing CookTime
+
+**Every push to `main` triggers a production release**, including a merged
+pull request. No version tag, GitHub release, or manual promotion is required.
+
+1. Open a pull request against `main`. The [CI/CD workflow](.github/workflows/main_kooktime.yml)
+   runs lint and TypeScript checks, publishes the React SPA and .NET API
+   together, and tests the published app with PostgreSQL and Azurite.
+2. Merge when ready to ship. The push runs the checks again. Once both jobs
+   pass, GitHub Actions deploys the tested ZIP to the **Production** slot of
+   Azure App Service **kooktime** using the configured publish-profile secret.
+   The workflow keeps the release artifact for seven days.
+3. Check the [workflow run](https://github.com/ghidalgo3/CookTime/actions/workflows/main_kooktime.yml)
+   for the merged commit. Verify that `/health` returns `Healthy` on the
+   production host and open a recipe to check the client and API together.
+   If startup fails, check the App Service logs for migration or storage errors.
+
+The API applies pending SQL scripts from `src/CookTime/Scripts` on startup.
+Add a new numbered script for each change. Applied filenames are tracked in
+`cooktime.schema_migrations`. Review database compatibility before merging.
+To roll back the app, revert the change through a pull request to `main`.
+Reverting code leaves applied migrations in place, so plan a corrective
+migration if the previous app cannot use the new schema.
+
+To build a release locally without deploying, run
+`scripts/publish "$(mktemp -d)"` from the repository root. The script prints
+the output directory. Commit both NuGet lockfiles and the npm lockfile when
+their dependencies change.
 
 ## Blog
 

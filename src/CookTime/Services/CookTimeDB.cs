@@ -48,7 +48,10 @@ public class CookTimeDB(NpgsqlDataSource dataSource)
     public async Task<RecipeDetailDto?> GetRecipeByIdAsync(Guid recipeId)
     {
         await using var conn = await dataSource.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand("SELECT cooktime.get_recipe_with_details($1)", conn);
+        await using var cmd = new NpgsqlCommand("""
+            SELECT cooktime.get_recipe_with_details(id) || jsonb_build_object('prepMinutes', prep_minutes)
+            FROM cooktime.recipes WHERE id = $1
+            """, conn);
 
         cmd.Parameters.AddWithValue(recipeId);
 

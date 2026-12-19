@@ -13,8 +13,8 @@ RUN apt-get update && apt-get install -y \
 WORKDIR /src
 
 # Copy csproj and restore dependencies
-COPY ["CookTime.csproj", "./"]
-RUN dotnet restore "CookTime.csproj"
+COPY ["CookTime.csproj", "packages.lock.json", "./"]
+RUN dotnet restore --locked-mode "CookTime.csproj"
 
 # Copy everything else
 COPY . .

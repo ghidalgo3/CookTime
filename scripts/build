@@ -4,14 +4,8 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
-echo "Building frontend..."
-cd "$ROOT_DIR/src/CookTime/client-app"
-npm ci
-npm run build
-
-echo "Copying frontend to wwwroot..."
-cp -r build/client/* "$ROOT_DIR/src/CookTime/wwwroot/"
-
+"$SCRIPT_DIR/build-frontend"
 echo "Building backend..."
 cd "$ROOT_DIR/src"
-dotnet build
+dotnet restore --locked-mode
+dotnet build --no-restore

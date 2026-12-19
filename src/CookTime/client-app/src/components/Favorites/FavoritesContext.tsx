@@ -40,7 +40,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
             try {
                 const list = await getList("Favorites");
                 if (list?.recipes) {
-                    setFavoriteIds(new Set(list.recipes.map(r => r.id)));
+                    setFavoriteIds(new Set(list.recipes.map(r => r.recipe.id)));
                 } else {
                     setFavoriteIds(new Set());
                 }

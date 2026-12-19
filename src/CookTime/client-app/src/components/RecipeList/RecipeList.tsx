@@ -112,7 +112,6 @@ export default function RecipeList({ title, query, type, hideIfEmpty }: RecipeLi
       ) : (
         <PaginatedList
           element={(recipe: RecipeView) => <RecipeCard {...recipe} />}
-          inFeedAdIndex={4}
           items={recipes}
         />
       )}

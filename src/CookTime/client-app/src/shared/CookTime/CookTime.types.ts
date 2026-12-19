@@ -92,6 +92,8 @@ export type MultiPartRecipe = {
     name: string,
     owner: Owner | null,
     cooktimeMinutes: number | undefined,
+    prepMinutes?: number | null,
+    description?: string | null,
     caloriesPerServing: number,
     servingsProduced: number,
     source: string,
@@ -157,6 +159,7 @@ export type IngredientNutritionDescription = {
 
 // TODO rename this to RecipeSummary to match server
 export type RecipeView = {
+    servingsProduced?: number | null,
     name: string,
     id: string,
     images: Image[],
@@ -307,11 +310,11 @@ export function toRecipeUpdateDto(recipe: MultiPartRecipe): RecipeUpdateDto {
         id: recipe.id,
         name: recipe.name,
         ownerId: recipe.owner?.id ?? '',
-        prepMinutes: null,
+        prepMinutes: recipe.prepMinutes ?? null,
         cookingMinutes: recipe.cooktimeMinutes ?? null,
         servings: recipe.servingsProduced ?? null,
         calories: recipe.caloriesPerServing ?? null,
-        description: null,
+        description: recipe.description ?? null,
         source: recipe.source ?? null,
         components: recipe.recipeComponents.map((component, index) => ({
             name: component.name ?? null,
@@ -336,7 +339,7 @@ export function toRecipeUpdateDto(recipe: MultiPartRecipe): RecipeUpdateDto {
 
 // AI Recipe Generation types
 export type RecipeGenerationResult = {
-    recipe: RecipeCreateDto;
+    recipe: RecipeUpdateDto;
     ingredientMatches: IngredientMatch[];
 }
 

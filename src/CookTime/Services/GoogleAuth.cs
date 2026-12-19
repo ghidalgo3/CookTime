@@ -199,6 +199,10 @@ public static class GoogleAuth
             };
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, authProperties);
 
+            // Resume only the local consent endpoint after Google has established the DB identity.
+            if (context.Request.Query["mcpResume"].ToString() is { Length: > 0 } query && query.StartsWith('?'))
+                return Results.LocalRedirect("/oauth/authorize" + query);
+
             // Redirect to profile setup if they haven't set a display name yet
             if (string.IsNullOrEmpty(displayName))
             {

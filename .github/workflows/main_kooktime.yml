@@ -1,87 +1,97 @@
-# Docs for the Azure Web Apps Deploy action: https://go.microsoft.com/fwlink/?linkid=2134798
-# More GitHub Actions for Azure: https://go.microsoft.com/fwlink/?linkid=2135048
-
 name: CI/CD
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   lint:
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: src/CookTime/client-app
     steps:
-      - name: "Checkout Github Action"
-        uses: actions/checkout@master
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version: "24"
+          cache: npm
           cache-dependency-path: src/CookTime/client-app/package-lock.json
-
-      - name: Install dependencies
-        run: cd src/CookTime/client-app && npm ci
-
-      - name: Lint
-        run: scripts/test --lint
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
 
   test:
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-
     steps:
-      - name: "Checkout Github Action"
-        uses: actions/checkout@master
-
-      - name: Set up .NET Core
-        uses: actions/setup-dotnet@v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/CookTime/client-app/package-lock.json
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: src/**/packages.lock.json
 
-      - name: Server
-        run: scripts/server
-
-      - name: Test
-        run: scripts/test
-
-      - name: Test Report
-        uses: dorny/test-reporter@v1
+      - name: Publish and package
+        run: |
+          scripts/publish "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          test -s wwwroot/index.html
+          test -s Scripts/000_migration_tracker.sql
+          zip -qr "$RUNNER_TEMP/CookTime.zip" .
+      - name: Test published app
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --no-build --pull always api
+          curl -fsS --retry 15 --retry-delay 2 --retry-all-errors http://localhost:5001/health
+          # List and recommendation tests need an existing recipe.
+          docker compose exec -T postgres psql -U cooktime -v ON_ERROR_STOP=1 <<'SQL'
+          WITH author AS (
+            INSERT INTO cooktime.users(provider, provider_user_id, display_name)
+            VALUES ('test', 'ci', 'CI Cook') RETURNING id
+          )
+          INSERT INTO cooktime.recipes(name, owner_id, servings)
+          SELECT 'Test Pancakes', id, 2 FROM author;
+          SQL
+          scripts/test
+          curl -fsS http://localhost:5001/ -o "$RUNNER_TEMP/index.html"
+          cmp "$RUNNER_TEMP/app/wwwroot/index.html" "$RUNNER_TEMP/index.html"
+      - name: Save test results
         if: always()
+        uses: actions/upload-artifact@v7
         with:
-          name: .NET Tests
+          name: test-results
           path: src/CookTimeTests/TestResults/*.trx
-          reporter: dotnet-trx
+      - name: Save tested release
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/CookTime.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
 
   deploy:
+    needs: [lint, test]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
+    concurrency: production
     steps:
-      - name: "Checkout Github Action"
-        uses: actions/checkout@master
-
-      - name: Set up .NET Core
-        uses: actions/setup-dotnet@v1
+      - uses: actions/download-artifact@v8
         with:
-          dotnet-version: "10.0.x"
-
-      - name: Build
-        run: scripts/build
-
-      - name: Publish
-        run: scripts/publish ${{env.DOTNET_ROOT}}/myapp
-
-      - name: Run Azure webapp deploy action using publish profile credentials
-        uses: azure/webapps-deploy@v2
+          name: release
+      - uses: azure/webapps-deploy@v3
         with:
           app-name: kooktime
           slot-name: Production
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_0F6BD73EF94E4FA98AD4FB7410D07D5C }}
-          package: ${{env.DOTNET_ROOT}}/myapp
+          package: CookTime.zip

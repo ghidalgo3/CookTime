@@ -29,12 +29,7 @@ export function RecipeCard({
 
   function FavoriteToggle() {
     const [submitting, setSubmitting] = useState<boolean>(false);
-    let heartClass = "";
-    if (favorite) {
-      heartClass = "bi bi-heart-fill fs-4"
-    } else {
-      heartClass = "bi bi-heart fs-4 heart-outline"
-    }
+    const heartClass = favorite ? "bi bi-heart-fill fs-4" : "bi bi-heart fs-4 heart-outline";
     const handleToggle = async () => {
       setSubmitting(true);
       await toggleFavorite(id);

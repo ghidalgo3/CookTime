@@ -5,12 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 OUTPUT_PATH=${1:-"./publish"}
 
-echo "Building frontend..."
-cd "$ROOT_DIR/src/CookTime/client-app"
-npm run build
-
-echo "Copying frontend to wwwroot..."
-cp -r build/client/* "$ROOT_DIR/src/CookTime/wwwroot/"
+"$SCRIPT_DIR/build-frontend"
 echo "Publishing backend to $OUTPUT_PATH..."
 cd "$ROOT_DIR/src/CookTime"
-dotnet publish --configuration Release --verbosity normal --output "$OUTPUT_PATH"
+dotnet restore --locked-mode
+dotnet publish --no-restore --configuration Release --output "$OUTPUT_PATH"
