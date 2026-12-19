@@ -3,6 +3,7 @@ import { Button, Container, Form, Nav, Navbar, NavDropdown } from "react-bootstr
 import { Form as RouterForm, Link } from "react-router";
 import imgs from "../../assets";
 import "./NavigationBar.css"
+import McpSetup from "./McpSetup";
 import { GitHubIcon } from "../SVG";
 import { RequireAuth, useAuthentication } from "../Authentication/AuthenticationContext";
 import { UserDetails } from "src/shared/AuthenticationProvider";
@@ -139,14 +140,16 @@ export function NavigationBar({ categories }: { categories: string[] }) {
                 </Nav.Link>
               </RequireAuth>
             </Nav>
-            <Nav.Link
-              className="github-link"
-              href="https://github.com/ghidalgo3/CookTime"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="View on GitHub">
-              {GitHubIcon}
-            </Nav.Link>
+            <div className="navbar-badges d-flex justify-content-center">
+              <McpSetup />
+              <Nav.Link
+                href="https://github.com/ghidalgo3/CookTime"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="View on GitHub">
+                {GitHubIcon}
+              </Nav.Link>
+            </div>
           </Navbar.Collapse>
         </Container>
       </Navbar>

@@ -17,14 +17,34 @@
   }
 }
 
-/* Center GitHub link on mobile when navbar is collapsed */
-@media (max-width: 767.98px) {
-  .github-link {
-    text-align: center;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-  }
+.navbar-badges .nav-link {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--a-text);
+}
+
+.navbar-badges .nav-link:hover,
+.navbar-badges .nav-link:focus-visible {
+  color: var(--a-text-hover);
+  background: var(--bs-tertiary-bg);
+  border-radius: 50%;
+}
+
+.mcp-setup .btn-check:checked + .btn {
+  background: var(--themeDark);
+  border-color: var(--themeDark);
+  color: white;
+}
+
+.mcp-setup .btn-check:not(:checked) + .btn {
+  color: var(--bs-body-color);
+  border-color: var(--bs-border-color);
+}
+
+.mcp-setup code {
+  color: var(--a-text);
+  overflow-wrap: anywhere;
+  user-select: all;
 }
