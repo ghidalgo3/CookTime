@@ -5,6 +5,7 @@
   "type": "module",
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@playwright/test": "^1.66.1",
     "@react-router/dev": "^7.18.8",
     "@types/jquery": "^3.5.34",
     "@types/react": "^18.3.33",
@@ -51,6 +52,7 @@
     "build": "react-router build",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
-    "lint": "eslint src/"
+    "lint": "eslint src/",
+    "test:journeys": "playwright test --config playwright.journeys.config.ts"
   }
 }

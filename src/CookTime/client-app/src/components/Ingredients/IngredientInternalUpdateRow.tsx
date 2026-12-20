@@ -10,12 +10,6 @@ interface IngredientInternalUpdateRowProps extends IngredientInternalUpdate {
 export default function IngredientInternalUpdateRow(props: IngredientInternalUpdateRowProps) {
   const {
     ingredientId,
-    ingredientNames,
-    gtinUpc,
-    ndbNumber,
-    countRegex,
-    expectedUnitMass,
-    nutritionDescription,
     eventKey
   } = props;
   const [update, setUpdate] = useState(props);
@@ -52,7 +46,7 @@ export default function IngredientInternalUpdateRow(props: IngredientInternalUpd
             {update.ingredientNames || 'Unnamed ingredient'}
           </span>
           <small className="text-muted">
-            {nutritionDescription || 'No nutrition data'}
+            {update.nutritionDescription || 'No nutrition data'}
           </small>
         </div>
       </Accordion.Header>
@@ -76,7 +70,7 @@ export default function IngredientInternalUpdateRow(props: IngredientInternalUpd
 
             <Form.Group className="mb-3">
               <Form.Label>Nutrition Description</Form.Label>
-              <Form.Control type="text" value={nutritionDescription || ''} disabled />
+              <Form.Control type="text" value={update.nutritionDescription || ''} disabled />
             </Form.Group>
 
             <Row className="mb-3">
@@ -88,7 +82,7 @@ export default function IngredientInternalUpdateRow(props: IngredientInternalUpd
                     value={update.ndbNumber}
                     onSelect={(ndbNumber, gtinUpc) => {
                       if (ndbNumber !== null) {
-                        setUpdate({ ...update, ndbNumber });
+                        setUpdate({ ...update, ndbNumber, gtinUpc: "", countRegex: "" });
                       }
                     }}
                     fieldType="ndb"
@@ -103,7 +97,7 @@ export default function IngredientInternalUpdateRow(props: IngredientInternalUpd
                     value={update.gtinUpc}
                     onSelect={(ndbNumber, gtinUpc) => {
                       if (gtinUpc !== null) {
-                        setUpdate({ ...update, gtinUpc });
+                        setUpdate({ ...update, gtinUpc, ndbNumber: 0, countRegex: "" });
                       }
                     }}
                     fieldType="gtin"

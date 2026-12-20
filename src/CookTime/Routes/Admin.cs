@@ -6,6 +6,10 @@ namespace CookTime.Routes;
 
 public static class AdminRoutes
 {
+    private static bool ReferencesRelationship(PostgresException ex) =>
+        ex.SqlState is PostgresErrorCodes.RestrictViolation or PostgresErrorCodes.ForeignKeyViolation &&
+        ex.TableName is "ingredient_relationships" or "ingredient_yields";
+
     public static RouteGroupBuilder MapAdminRoutes(this RouteGroupBuilder group)
     {
         group.MapGet("/ingredient/internalUpdate", async (CookTimeDB cooktime) =>
@@ -18,16 +22,6 @@ public static class AdminRoutes
         {
             var ingredients = await cooktime.GetIngredientsUnifiedAsync();
             return Results.Ok(ingredients);
-        });
-
-        group.MapPost("/ingredient/internalupdate", async (CookTimeDB cooktime, IngredientInternalUpdateDto update) =>
-        {
-            var result = await cooktime.UpdateIngredientInternalAsync(update);
-            if (result == null)
-            {
-                return Results.NotFound();
-            }
-            return Results.Ok(result);
         });
 
         group.MapGet("/ingredient/normalized", async (CookTimeDB cooktime) =>
@@ -49,6 +43,10 @@ public static class AdminRoutes
                 await cooktime.MergeIngredientsAsync(request.FromIngredientId, request.ToIngredientId);
                 return Results.Ok();
             }
+            catch (PostgresException ex) when (ReferencesRelationship(ex))
+            {
+                return Results.Conflict("Remove the ingredient relationship first.");
+            }
             catch (PostgresException ex) when (ex.SqlState == "P0001") // Custom exception from stored procedure
             {
                 return Results.BadRequest(ex.MessageText);
@@ -62,20 +60,14 @@ public static class AdminRoutes
                 await cooktime.DeleteIngredientAsync(ingredientId);
                 return Results.NoContent();
             }
+            catch (PostgresException ex) when (ReferencesRelationship(ex))
+            {
+                return Results.Conflict("Remove the ingredient relationship first.");
+            }
             catch (PostgresException ex) when (ex.SqlState == "P0001")
             {
                 return Results.BadRequest(ex.MessageText);
             }
-        });
-
-        group.MapGet("/nutrition/search", async (CookTimeDB cooktime, string? query, string? dataset) =>
-        {
-            if (string.IsNullOrWhiteSpace(query))
-            {
-                return Results.Ok(Array.Empty<NutritionFactsSearchDto>());
-            }
-            var results = await cooktime.SearchNutritionFactsAsync(query, dataset);
-            return Results.Ok(results);
         });
 
         return group;

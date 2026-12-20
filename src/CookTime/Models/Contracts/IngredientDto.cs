@@ -43,6 +43,9 @@ public class IngredientAutosuggestDto
 // DTO for admin ingredient internal update view
 public class IngredientInternalUpdateDto
 {
+    [JsonRequired]
+    public Guid? ExpectedNutritionFactsId { get; set; }
+
     [JsonPropertyName("ingredientId")]
     public Guid IngredientId { get; set; }
 
@@ -68,6 +71,8 @@ public class IngredientInternalUpdateDto
 // Unified DTO for the combined ingredient admin view
 public class IngredientUnifiedDto
 {
+    public Guid? ExpectedNutritionFactsId { get; set; }
+
     [JsonPropertyName("ingredientId")]
     public Guid IngredientId { get; set; }
 
@@ -139,6 +144,10 @@ public class NutritionFactsSearchDto
 
     [JsonPropertyName("gtinUpc")]
     public string? GtinUpc { get; set; }
+
+    public string? FdcId { get; set; }
+    public string? Brand { get; set; }
+    public string? Description { get; set; }
 
     [JsonPropertyName("dataset")]
     public string Dataset { get; set; } = null!;

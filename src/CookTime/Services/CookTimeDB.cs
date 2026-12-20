@@ -530,7 +530,8 @@ public class CookTimeDB(NpgsqlDataSource dataSource)
         if (result == null || result == DBNull.Value)
             return new List<AggregatedIngredientDto>();
 
-        return JsonSerializer.Deserialize<List<AggregatedIngredientDto>>(result.ToString()!, JsonOptions) ?? new();
+        var rows = JsonSerializer.Deserialize<List<AggregatedIngredientDto>>(result.ToString()!, JsonOptions) ?? [];
+        return GroceryUnits.Combine(rows);
     }
 
     public async Task<bool> ToggleSelectedIngredientAsync(Guid listId, Guid ingredientId)
@@ -667,7 +668,7 @@ public class CookTimeDB(NpgsqlDataSource dataSource)
     public async Task<List<IngredientInternalUpdateDto>> GetIngredientsForAdminAsync()
     {
         await using var conn = await dataSource.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand("SELECT cooktime.get_ingredients_for_admin()", conn);
+        await using var cmd = new NpgsqlCommand("SELECT cooktime.get_ingredients_unified()", conn);
 
         var result = await cmd.ExecuteScalarAsync();
         if (result == null || result == DBNull.Value)
@@ -686,26 +687,6 @@ public class CookTimeDB(NpgsqlDataSource dataSource)
             return [];
 
         return JsonSerializer.Deserialize<List<IngredientUnifiedDto>>(result.ToString()!, JsonOptions) ?? [];
-    }
-
-    public async Task<IngredientInternalUpdateDto?> UpdateIngredientInternalAsync(IngredientInternalUpdateDto update)
-    {
-        await using var conn = await dataSource.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand(
-            "SELECT cooktime.update_ingredient_internal($1, $2, $3, $4, $5, $6)", conn);
-
-        cmd.Parameters.AddWithValue(update.IngredientId);
-        cmd.Parameters.AddWithValue(update.IngredientNames);
-        cmd.Parameters.AddWithValue(double.TryParse(update.ExpectedUnitMass, out var mass) ? mass : 0.1);
-        cmd.Parameters.AddWithValue(update.NdbNumber);
-        cmd.Parameters.AddWithValue(update.GtinUpc ?? (object)DBNull.Value);
-        cmd.Parameters.AddWithValue(update.CountRegex ?? (object)DBNull.Value);
-
-        var result = await cmd.ExecuteScalarAsync();
-        if (result == null || result == DBNull.Value)
-            return null;
-
-        return JsonSerializer.Deserialize<IngredientInternalUpdateDto>(result.ToString()!, JsonOptions);
     }
 
     public async Task<List<IngredientReplacementRequestDto>> GetNormalizedIngredientsAsync()
@@ -741,53 +722,44 @@ public class CookTimeDB(NpgsqlDataSource dataSource)
         await cmd.ExecuteNonQueryAsync();
     }
 
+    internal const string NutritionColumns = """
+        nf.id, COALESCE(nf.names[1], nf.nutrition_data->>'description', ''),
+        NULLIF(nf.source_ids->>'ndbNumber','')::int, nf.source_ids->>'gtinUpc', nf.dataset,
+        nf.source_ids->>'fdcId', COALESCE(NULLIF(nf.nutrition_data->>'brandName',''), nf.nutrition_data->>'brandOwner'),
+        nf.nutrition_data->>'description'
+        """;
+
+    internal static NutritionFactsSearchDto ReadNutritionRecord(NpgsqlDataReader reader) => new()
+    {
+        Id = reader.GetGuid(0),
+        Name = reader.GetString(1),
+        NdbNumber = reader.IsDBNull(2) ? null : reader.GetInt32(2),
+        GtinUpc = reader.IsDBNull(3) ? null : reader.GetString(3),
+        Dataset = reader.GetString(4),
+        FdcId = reader.IsDBNull(5) ? null : reader.GetString(5),
+        Brand = reader.IsDBNull(6) ? null : reader.GetString(6),
+        Description = reader.IsDBNull(7) ? null : reader.GetString(7)
+    };
+
     public async Task<List<NutritionFactsSearchDto>> SearchNutritionFactsAsync(string searchTerm, string? dataset = null)
     {
-        await using var conn = await dataSource.OpenConnectionAsync();
-
-        var sql = @"
-            SELECT 
-                id,
-                names[1] as name,
-                (source_ids->>'ndbNumber')::int as ndb_number,
-                source_ids->>'gtinUpc' as gtin_upc,
-                dataset
-            FROM cooktime.nutrition_facts 
-            WHERE EXISTS (
-                SELECT 1 FROM unnest(names) as name_item 
-                WHERE name_item ILIKE $1
-            )";
-
-        if (!string.IsNullOrEmpty(dataset))
-        {
-            sql += " AND dataset = $2";
-        }
-
-        sql += " ORDER BY LENGTH(names[1]), names[1] LIMIT 20";
-
-        await using var cmd = new NpgsqlCommand(sql, conn);
-        cmd.Parameters.AddWithValue($"%{searchTerm}%");
-
-        if (!string.IsNullOrEmpty(dataset))
-        {
-            cmd.Parameters.AddWithValue(dataset);
-        }
-
+        await using var cmd = dataSource.CreateCommand($"""
+            SELECT {NutritionColumns}
+            FROM cooktime.nutrition_facts nf
+            WHERE ($2::text IS NULL OR nf.dataset = $2)
+              AND (nf.source_ids->>'ndbNumber' = $1 OR nf.source_ids->>'gtinUpc' = $1
+                   OR nf.source_ids->>'fdcId' = $1
+                   OR EXISTS (SELECT FROM unnest(nf.names) AS n WHERE strpos(lower(n), lower($1)) > 0))
+            ORDER BY CASE WHEN $1 IN (nf.source_ids->>'ndbNumber', nf.source_ids->>'gtinUpc',
+                                      nf.source_ids->>'fdcId') THEN 0
+                          WHEN lower(nf.names[1]) = lower($1) THEN 1 ELSE 2 END,
+                     length(nf.names[1]), nf.names[1], nf.id LIMIT 20
+            """);
+        cmd.Parameters.AddWithValue(searchTerm);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)dataset ?? DBNull.Value);
         await using var reader = await cmd.ExecuteReaderAsync();
         var results = new List<NutritionFactsSearchDto>();
-
-        while (await reader.ReadAsync())
-        {
-            results.Add(new NutritionFactsSearchDto
-            {
-                Id = reader.GetGuid(0),
-                Name = reader.GetString(1),
-                NdbNumber = reader.IsDBNull(2) ? null : reader.GetInt32(2),
-                GtinUpc = reader.IsDBNull(3) ? null : reader.GetString(3),
-                Dataset = reader.GetString(4)
-            });
-        }
-
+        while (await reader.ReadAsync()) results.Add(ReadNutritionRecord(reader));
         return results;
     }
 

@@ -22,6 +22,12 @@ export default function NutritionAutosuggest({ placeholder, value, onSelect, fie
             ? (typeof value === 'number' && value > 0 ? value.toString() : '')
             : (typeof value === 'string' ? value : '')
     );
+    // Clear the previous lookup when the other dataset is selected, without remounting the focused field.
+    const [previous, setPrevious] = useState(value);
+    if (previous !== value) {
+        setPrevious(value);
+        if (!value) setInputValue('');
+    }
     const [suggestions, setSuggestions] = useState<NutritionSearchResult[]>([]);
 
     const getSuggestionValue = (suggestion: NutritionSearchResult) => {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuthentication } from "../Authentication/AuthenticationContext";
 import { Button, ButtonGroup, Modal, Nav, ToggleButton } from "react-bootstrap";
 import { McpIcon } from "../SVG";
 
@@ -50,6 +51,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
 }
 
 export default function McpSetup() {
+  const { user } = useAuthentication();
   const [show, setShow] = useState(false);
   const [agent, setAgent] = useState(agents[0]);
   const title = "Connect CookTime to your AI agent";
@@ -83,6 +85,10 @@ export default function McpSetup() {
             <li>{agent.finish}</li>
           </ol>
           <p>When prompted, sign in to CookTime with Google. Review the permissions before approving. Write access lets your agent create, edit and delete recipes you manage.</p>
+          {user?.roles.includes("Administrator") && (
+            <p>To curate shared ingredient relationships and USDA nutrition links, request <code>cooktime.ingredients</code> alongside
+              <code> cooktime.read</code> for inspection or <code>cooktime.write</code> for editing. Reconnect to approve the additional access.</p>
+          )}
           <div className="bg-body-tertiary rounded p-3">
             <strong>Try asking {agent.name}</strong>
             <div>“Find pancake recipes on CookTime and show me the ingredients for one.”</div>

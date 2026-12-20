@@ -240,6 +240,7 @@ export type RecipeRecommendation = {
 }
 
 export type IngredientInternalUpdate = {
+    expectedNutritionFactsId: string | null,
     ingredientId: string,
     ndbNumber: number,
     ingredientNames: string,
@@ -251,6 +252,7 @@ export type IngredientInternalUpdate = {
 
 // Unified ingredient type combining InternalUpdate and ReplacementRequest
 export type IngredientUnified = {
+    expectedNutritionFactsId: string | null,
     ingredientId: string,
     ingredientNames: string,
     ndbNumber: number,
