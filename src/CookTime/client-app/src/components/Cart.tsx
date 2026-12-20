@@ -150,15 +150,16 @@ export function ShoppingCart() {
           const servings = item.quantity * (recipe.servingsProduced ?? 1);
           return (
             <Row key={recipe.id} className="align-items-center padding-left-0 margin-top-10">
-              <Col className="col d-flex align-items-center">
+              <Col className="col d-flex flex-wrap align-items-center gap-2">
                 <div className="serving-counter-in-cart">
                   <Button
                     variant="danger"
                     className="minus-counter-button"
+                    aria-label={`Decrease ${recipe.name}`}
                     disabled={item.quantity <= 1}
                     onClick={() => handleQuantityChange(recipe.id, item.quantity, -1)}
                   >
-                    <i className="bi bi-dash"></i>
+                    <i aria-hidden="true" className="bi bi-dash"></i>
                   </Button>
                   <Form.Control
                     onChange={(e) => {
@@ -167,30 +168,33 @@ export function ShoppingCart() {
                         handleSetQuantity(recipe.id, newValue);
                       }
                     }}
+                    aria-label={`Servings for ${recipe.name}`}
                     className="form-control count"
                     value={Math.round(servings)}
                   />
                   <Button
                     variant="success"
                     className="plus-counter-button"
+                    aria-label={`Increase ${recipe.name}`}
                     onClick={() => handleQuantityChange(recipe.id, item.quantity, 1)}
                   >
-                    <i className="bi bi-plus"></i>
+                    <i aria-hidden="true" className="bi bi-plus"></i>
                   </Button>
                 </div>
                 <div
-                  className="form-control input-field-style margin-left-20 margin-right-10 do-not-overflow-text"
+                  className="flex-grow-1 text-break"
                 >
                   <a href={`/recipes/details?id=${recipe.id}&servings=${servings}`}>
                     {recipe.name}
                   </a>
                 </div>
                 <Button
+                  aria-label={`Remove ${recipe.name}`}
                   className="float-end height-38"
                   variant="danger"
                   onClick={() => handleDeleteRecipe(recipe.id)}
                 >
-                  <i className="bi bi-trash"></i>
+                  <i aria-hidden="true" className="bi bi-trash"></i>
                 </Button>
               </Col>
             </Row>
@@ -201,7 +205,7 @@ export function ShoppingCart() {
         )}
       </div>
 
-      <div className="cart-header margin-top-15">
+      <div className="cart-header margin-top-15 d-flex flex-wrap justify-content-between align-items-center">
         Ingredients
         {ingredients.some(i => i.selected) && (
           <Button
@@ -220,14 +224,23 @@ export function ShoppingCart() {
           return (
             <div
               key={`${ing.ingredient.id}-${ing.unit}`}
+              role="checkbox"
+              aria-checked={isSelected}
+              tabIndex={0}
+              onKeyDown={event => {
+                if (event.key === ' ') {
+                  event.preventDefault();
+                  if (!event.repeat) handleToggleIngredient(ing.ingredient.id);
+                }
+              }}
               onClick={() => handleToggleIngredient(ing.ingredient.id)}
-              className="cart-ingredients-list"
+              className="cart-ingredients-list d-flex align-items-center text-break"
               style={{ cursor: 'pointer' }}
             >
               {isSelected ? (
-                <i className="bi bi-check-circle padding-right-10"></i>
+                <i aria-hidden="true" className="bi bi-check-circle padding-right-10"></i>
               ) : (
-                <i className="bi bi-circle padding-right-10"></i>
+                <i aria-hidden="true" className="bi bi-circle padding-right-10"></i>
               )}
               <IngredientDisplay
                 ingredientRequirement={{
@@ -238,6 +251,7 @@ export function ShoppingCart() {
                   text: ing.ingredient.name.split(';')[0].trim(),
                   position: 0
                 }}
+                grocery
                 strikethrough={isSelected}
               />
             </div>

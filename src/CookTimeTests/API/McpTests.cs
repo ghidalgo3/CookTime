@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 namespace CookTime.Test.API;
 
 [TestClass, DoNotParallelize]
-public class McpTests : TestBase
+public partial class McpTests : TestBase
 {
     private const string Origin = "https://localhost";
     private static readonly string[] Callbacks =

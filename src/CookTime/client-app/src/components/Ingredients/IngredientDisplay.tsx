@@ -5,6 +5,7 @@ import { UnitPreference, convertQuantity, formatNumber, formatUnitName } from "s
 type IngredientDisplayProps = {
     ingredientRequirement: IngredientRequirement
     strikethrough?: boolean,
+    grocery?: boolean,
     showAlternatUnit?: boolean
     units?: MeasureUnit[]
     unitPreference?: UnitPreference
@@ -22,10 +23,9 @@ export class IngredientDisplay extends React.Component<IngredientDisplayProps, {
         });
 
         const unitName = conversion.unitName === "count" ? "" : formatUnitName(conversion.unitName);
-        const fraction = this.Fraction(conversion.quantity);
-        const quantity = unitPreference === "metric"
-            ? <>{formatNumber(conversion.quantity)}</>
-            : <>{fraction}</>;
+        const quantity = this.props.grocery
+            ? this.groceryQuantity(conversion.quantity, conversion.unitName)
+            : unitPreference === "metric" ? formatNumber(conversion.quantity) : this.Fraction(conversion.quantity);
 
         // Show IR text, but if that's not available then show the ingredient canonical name.
         const ingredientName = (this.props.ingredientRequirement.text ?? ingredient.name.split(";").map(s => s.trim())[0]).toLowerCase()
@@ -38,6 +38,21 @@ export class IngredientDisplay extends React.Component<IngredientDisplayProps, {
             <div className="display-inline actual-display-inline">
                 {text}
             </div>)
+    }
+
+    private groceryQuantity(value: number, unit: string) {
+        // Consolidation can produce arbitrary decimals. Never round a tiny remainder up to 1/16.
+        if (["milligram", "gram", "kilogram", "liter", "milliliter"].includes(unit)) {
+            return Number(value.toPrecision(8)).toString();
+        }
+        for (const denominator of [1, 2, 3, 4, 6, 8, 16]) {
+            const nearest = Math.round(value * denominator) / denominator;
+            if (nearest > 0 && Math.abs(nearest - value) < 0.01 &&
+                Math.abs(nearest - value) < value * 0.01) {
+                return this.Fraction(nearest);
+            }
+        }
+        return Number(value.toPrecision(6)).toString();
     }
 
     private Fraction(numb: number) {
@@ -54,9 +69,9 @@ export class IngredientDisplay extends React.Component<IngredientDisplayProps, {
             quantity = <>{integral != 0 ? `${integral} ` : ""}&frac14;</>;
         } else if (0.2500 < decimal && decimal <= 0.3125) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>5</sup>&frasl;<sub>16</sub></>;
-        } else if (0.3125 < decimal && decimal <= 0.3333) {
+        } else if (0.3125 < decimal && decimal <= (1 / 3 + 1e-12)) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>1</sup>&frasl;<sub>3</sub></>;
-        } else if (0.3333 < decimal && decimal <= 0.3750) {
+        } else if ((1 / 3 + 1e-12) < decimal && decimal <= 0.3750) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>6</sup>&frasl;<sub>16</sub></>;
         } else if (0.3750 < decimal && decimal <= 0.4167) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>5</sup>&frasl;<sub>12</sub></>;
@@ -68,17 +83,17 @@ export class IngredientDisplay extends React.Component<IngredientDisplayProps, {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>9</sup>&frasl;<sub>16</sub></>;
         } else if (0.5625 < decimal && decimal <= 0.6250) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>10</sup>&frasl;<sub>16</sub></>;
-        } else if (0.6250 < decimal && decimal <= 0.6667) {
+        } else if (0.6250 < decimal && decimal <= (2 / 3 + 1e-12)) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>2</sup>&frasl;<sub>3</sub></>;
-        } else if (0.6667 < decimal && decimal <= 0.6875) {
+        } else if ((2 / 3 + 1e-12) < decimal && decimal <= 0.6875) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>11</sup>&frasl;<sub>16</sub></>;
         } else if (0.6875 < decimal && decimal <= 0.7500) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>3</sup>&frasl;<sub>4</sub></>;
         } else if (0.7500 < decimal && decimal <= 0.8125) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>13</sup>&frasl;<sub>16</sub></>;
-        } else if (0.8125 < decimal && decimal <= 0.8333) {
+        } else if (0.8125 < decimal && decimal <= (5 / 6 + 1e-12)) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>5</sup>&frasl;<sub>6</sub></>;
-        } else if (0.8333 < decimal && decimal <= 0.8750) {
+        } else if ((5 / 6 + 1e-12) < decimal && decimal <= 0.8750) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>14</sup>&frasl;<sub>16</sub></>;
         } else if (0.8750 < decimal && decimal <= 0.9375) {
             quantity = <>{integral != 0 ? `${integral} ` : ""}<sup>15</sup>&frasl;<sub>16</sub></>;

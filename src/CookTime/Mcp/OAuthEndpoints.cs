@@ -32,6 +32,7 @@ public static class OAuthEndpoints
                 {
                     McpServiceExtensions.ReadScope,
                     McpServiceExtensions.WriteScope,
+                    McpServiceExtensions.IngredientScope,
                 },
                 bearer_methods_supported = new[] { "header" },
             }
@@ -87,6 +88,10 @@ public static class OAuthEndpoints
             string permissions = request.HasScope(McpServiceExtensions.WriteScope)
                 ? "Read, create, replace and delete recipes you have permission to manage."
                 : "Read and search recipes.";
+            if (request.HasScope(McpServiceExtensions.IngredientScope))
+                permissions += request.HasScope(McpServiceExtensions.WriteScope)
+                    ? " Administrators can also read, replace and delete shared ingredient relationships and nutrition links."
+                    : " Administrators can also read shared ingredient relationships and nutrition links.";
             var account = Encode(principal!.Identity?.Name ?? userId.ToString());
             string fields = string.Concat(
                 request

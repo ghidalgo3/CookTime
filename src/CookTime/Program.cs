@@ -27,6 +27,7 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")!;
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<CookTimeDB>();
 builder.Services.AddSingleton<RecipeService>();
+builder.Services.AddSingleton<IngredientCuration>();
 builder.Services.AddSingleton<RecommendationService>();
 builder.Services.AddSingleton<NutritionService>();
 builder.Services.AddSingleton<AIRecipeService>();
@@ -241,6 +242,7 @@ var authenticatedApi = app.MapGroup("/api")
         httpContext.Items["UserId"] = userId;
         return await next(context);
     })
+    .MapIngredientRelationships()
     .MapListRoutes()
     .MapRecipeGenerationRoutes();
 
@@ -549,19 +551,10 @@ app.MapGet("/api/recipe/units", () =>
     var allUnits = Enum.GetValues<Unit>();
     var body = allUnits.Select(unit =>
     {
-        string siType = "count";
-        if ((int)unit < 1000)
-        {
-            siType = "volume";
-        }
-        else if ((int)unit >= 2000)
-        {
-            siType = "weight";
-        }
         return new
         {
             Name = unit.ToString().ToLowerInvariant(),
-            SIType = siType,
+            SIType = unit.SIType(),
             siValue = unit.GetSIValue()
         };
     });

@@ -27,6 +27,8 @@ public enum Unit
 public static class UnitExtension
 {
 
+    public static string SIType(this Unit value) => value.IsMass() ? "weight" : value.IsVolume() ? "volume" : "count";
+
     public static bool IsMass(this Unit value)
     {
         return (int)value >= 2000;
@@ -44,24 +46,27 @@ public static class UnitExtension
 
     public static double GetSIValue(this Unit Unit)
     {
+        // US customary volume measures share a single definition to preserve exact kitchen ratios.
+        const double gallonLiters = 3.785411784;
+        const double poundKg = 0.45359237;
         return Unit switch
         {
             // Volume
-            Unit.Tablespoon => 0.0147868,
-            Unit.Teaspoon => 0.00492892,
+            Unit.Tablespoon => gallonLiters / 256,
+            Unit.Teaspoon => gallonLiters / 768,
             Unit.Milliliter => 0.001,
-            Unit.Cup => 0.236588,
-            Unit.Fluid_Ounce => 0.0295735,
-            Unit.Pint => 0.568261,
-            Unit.Quart => 0.946353,
-            Unit.Gallon => 3.78541,
+            Unit.Cup => gallonLiters / 16,
+            Unit.Fluid_Ounce => gallonLiters / 128,
+            Unit.Pint => gallonLiters / 8,
+            Unit.Quart => gallonLiters / 4,
+            Unit.Gallon => gallonLiters,
             Unit.Liter => 1.0,
             // Count
             Unit.Count => 1.0,
             // Weight
-            Unit.Ounce => 0.0283495,
-            Unit.Pound => 0.453592,
-            Unit.Milligram => 0.001,
+            Unit.Ounce => poundKg / 16,
+            Unit.Pound => poundKg,
+            Unit.Milligram => 0.000001,
             Unit.Gram => 0.001,
             Unit.Kilogram => 1.0,
             _ => throw new ArgumentOutOfRangeException(nameof(Unit), "Unknown unit name"),

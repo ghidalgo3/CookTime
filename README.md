@@ -73,10 +73,14 @@ After dependency changes, run `scripts/update` to rebuild the development
 images, then `scripts/server` to start them. Run `scripts/test` against the
 local stack. Three tests need at least one recipe in the database.
 
+## Grocery user stories
+
+The [grocery stories](docs/grocery-stories.md) cover shopping, SI unit consolidation and ingredient curation. With CookTime running, install Chromium once with `npx playwright install chromium` in `src/CookTime/client-app`. Run `npm run test:journeys` there to exercise Groceries at all eight layouts, or append `-- --project=320x568` to test the smallest phone.
+
 ## MCP server
 
 The API includes an optional [MCP server](docs/mcp.md) for searching, reading,
-saving, and deleting recipes. It requires OAuth configuration and defaults to off.
+saving, and deleting recipes. Administrators can grant additional access to curate ingredient relationships and link user-entered ingredients to imported USDA nutrition records. It requires OAuth configuration and defaults to off.
 
 ## Releasing CookTime
 

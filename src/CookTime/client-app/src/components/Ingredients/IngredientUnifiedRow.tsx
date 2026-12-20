@@ -13,14 +13,7 @@ interface IngredientUnifiedRowProps extends IngredientUnified {
 export default function IngredientUnifiedRow(props: IngredientUnifiedRowProps) {
     const {
         ingredientId,
-        ingredientNames,
-        gtinUpc,
-        ndbNumber,
-        countRegex,
-        expectedUnitMass,
-        nutritionDescription,
         usage,
-        hasNutrition,
         eventKey,
         onError,
         onDeleted
@@ -43,6 +36,7 @@ export default function IngredientUnifiedRow(props: IngredientUnifiedRowProps) {
                 method: "post",
                 body: JSON.stringify({
                     ingredientId: update.ingredientId,
+                    expectedNutritionFactsId: update.expectedNutritionFactsId,
                     ingredientNames: update.ingredientNames,
                     ndbNumber: update.ndbNumber,
                     gtinUpc: update.gtinUpc,
@@ -59,8 +53,10 @@ export default function IngredientUnifiedRow(props: IngredientUnifiedRowProps) {
                 setUpdate({ ...update, ...result });
                 setSaveStatus('success');
             } else {
-                const errorText = await response.text();
-                onError(`Failed to save: ${errorText}`);
+                const error = await response.json().catch(() => null);
+                onError(response.status === 409
+                    ? "The nutrition match changed while you were editing. Reload and review it before saving."
+                    : error?.message ?? "Could not save the ingredient.");
                 setSaveStatus('failed');
             }
         } catch (err) {
@@ -127,7 +123,7 @@ export default function IngredientUnifiedRow(props: IngredientUnifiedRowProps) {
                             {usage} recipe{usage !== 1 ? 's' : ''}
                         </Badge>
                         <span style={{ fontSize: '18px' }}>
-                            {hasNutrition ? '✓' : '✗'}
+                            {update.expectedNutritionFactsId ? '✓' : '✗'}
                         </span>
                     </div>
                 </div>
@@ -162,7 +158,7 @@ export default function IngredientUnifiedRow(props: IngredientUnifiedRowProps) {
 
                         <Form.Group className="mb-3">
                             <Form.Label>Nutrition Description</Form.Label>
-                            <Form.Control type="text" value={nutritionDescription || 'No nutrition data linked'} disabled />
+                            <Form.Control type="text" value={update.nutritionDescription || 'No nutrition data linked'} disabled />
                         </Form.Group>
 
                         <Row className="mb-3">
@@ -174,7 +170,7 @@ export default function IngredientUnifiedRow(props: IngredientUnifiedRowProps) {
                                         value={update.ndbNumber}
                                         onSelect={(ndbNumber, _gtinUpc) => {
                                             if (ndbNumber !== null) {
-                                                setUpdate({ ...update, ndbNumber });
+                                                setUpdate({ ...update, ndbNumber, gtinUpc: "", countRegex: "" });
                                             }
                                         }}
                                         fieldType="ndb"
@@ -189,7 +185,7 @@ export default function IngredientUnifiedRow(props: IngredientUnifiedRowProps) {
                                         value={update.gtinUpc}
                                         onSelect={(_ndbNumber, gtinUpc) => {
                                             if (gtinUpc !== null) {
-                                                setUpdate({ ...update, gtinUpc });
+                                                setUpdate({ ...update, gtinUpc, ndbNumber: 0, countRegex: "" });
                                             }
                                         }}
                                         fieldType="gtin"
